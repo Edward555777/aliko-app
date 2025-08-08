@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Aliko — учим испанский</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root{
+      --yellow: #FFD700; /* основной жёлтый */
+      --dark: #111111;   /* акцент */
+      --muted: #6b6b6b;  /* текст */
+      --card: #FFFFFF;   /* карточки */
+      --accent: #FFCF00;
+    }
+    html,body{height:100%;}
+    body{
+      font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      background: linear-gradient(180deg, var(--yellow) 0%, #FFE56B 100%);
+      color: var(--dark);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+    .container{max-width:980px;margin:0 auto;padding:20px}
+
+    /* Card */
+    .card{background:var(--card);border-radius:18px;padding:20px;box-shadow:0 8px 24px rgba(17,17,17,0.08)}
+
+    /* Mascot (animated sprite-like with SVG frames) */
+    .mascot{width:120px;height:120px;border-radius:16px;padding:8px;display:flex;align-items:center;justify-content:center}
+    .mascot svg{width:100%;height:100%;}
+    .mascot.bounce{animation:bounce 700ms ease}
+
+    @keyframes bounce{0%{transform:translateY(0)}40%{transform:translateY(-12px)}100%{transform:translateY(0)}}
+    @keyframes shake{0%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}100%{transform:translateX(0)}}
+    @keyframes tailwag{0%{transform:rotate(0deg)}50%{transform:rotate(10deg)}100%{transform:rotate(0deg)}}
+
+    .shake{animation:shake 550ms ease}
+    .tail{transform-origin:95% 60%;animation:tailwag 900ms ease-in-out infinite}
+
+    /* Buttons */
+    .btn{background:var(--dark);color:var(--card);padding:10px 16px;border-radius:12px;font-weight:600}
+    .btn-ghost{background:transparent;border:2px solid rgba(17,17,17,0.06);color:var(--dark)}
+
+    /* Answer buttons */
+    .answer{background:linear-gradient(180deg,#FFF7D6,#FFF3C0);border-radius:12px;padding:14px 12px;font-weight:600;border:none;cursor:pointer;box-shadow:0 6px 18px rgba(17,17,17,0.06);transition:transform .15s ease,box-shadow .15s}
+    .answer:hover{transform:translateY(-4px)}
+    .answer.correct{background:linear-gradient(180deg,#D4F8E8,#9DEECF);color:#0b5d3b}
+    .answer.wrong{background:linear-gradient(180deg,#FFD6D6,#FFB9B9);color:#6b0b0b}
+    .answer:disabled{opacity:.6;cursor:not-allowed}
+
+    /* Progress bar */
+    .progress-wrap{background:rgba(17,17,17,0.06);height:12px;border-radius:999px;overflow:hidden}
+    .progress-bar{height:100%;background:linear-gradient(90deg,var(--dark),#333);width:0%;transition:width .4s ease}
+
+    .muted{color:var(--muted);font-size:14px}
+
+    /* Hearts / lives */
+    .hearts{display:flex;gap:6px}
+    .heart{width:20px;height:20px}
+    .heart.empty{opacity:.25}
+
+    /* Responsive */
+    @media (max-width:640px){.mascot{width:96px;height:96px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-4">
+        <div id="mascot" class="mascot card shadow-md" title="Aliko — твой тренер">
+          <!-- animated SVG cat: two face states and moving tail -->
+          <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aliko mascot">
+            <defs>
+              <linearGradient id="g1" x1="0" x2="1">
+                <stop offset="0" stop-color="#FFF" stop-opacity="0.9" />
+                <stop offset="1" stop-color="#FFE680" />
+              </linearGradient>
+            </defs>
+            <rect rx="16" width="120" height="120" fill="url(#g1)" />
+            <!-- body -->
+            <g transform="translate(12,14)">
+              <ellipse cx="48" cy="36" rx="32" ry="28" fill="#fff" stroke="#222" stroke-width="1"/>
+              <!-- tail -->
+              <g class="tail" transform="translate(86,38)">
+                <path d="M0 0 C 10 -6 18 -6 26 0 C 18 6 10 6 0 0 Z" fill="#FFD98A" stroke="#222" stroke-width="1" />
+              </g>
+              <!-- two face expressions: normal and proud (we will toggle by JS) -->
+              <g id="face-normal">
+                <circle cx="36" cy="34" r="6" fill="#222"/>
+                <circle cx="60" cy="34" r="6" fill="#222"/>
+                <path d="M44 46 Q48 52 52 46" stroke="#222" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <path d="M30 24 Q36 20 42 24" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <path d="M54 24 Q60 20 66 24" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round"/>
+              </g>
+              <g id="face-proud" style="opacity:0">
+                <circle cx="36" cy="30" r="6" fill="#111"/>
+                <circle cx="60" cy="30" r="6" fill="#111"/>
+                <path d="M40 40 Q48 46 56 40" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"/>
+                <path d="M28 20 Q36 14 44 20" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <path d="M52 20 Q60 14 68 20" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round"/>
+              </g>
+            </g>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold">Aliko — учим испанский</h1>
+          <div class="muted">Весёлые мини-уроки с решительным котёнком</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="hearts" title="Жизни">
+          <svg class="heart" viewBox="0 0 24 24"><path d="M12 21s-6.716-4.35-9.243-7.01C-0.548 10.551 2.1 6 6.5 6c2.246 0 3.5 1.5 5.5 3.5C13.5 7.5 14.754 6 17 6c4.4 0 7.048 4.551 3.743 7.99C18.716 16.65 12 21 12 21z" fill="#ff6b6b"/></svg>
+          <svg id="heart2" class="heart" viewBox="0 0 24 24"><path d="M12 21s-6.716-4.35-9.243-7.01C-0.548 10.551 2.1 6 6.5 6c2.246 0 3.5 1.5 5.5 3.5C13.5 7.5 14.754 6 17 6c4.4 0 7.048 4.551 3.743 7.99C18.716 16.65 12 21 12 21z" fill="#ff6b6b"/></svg>
+          <svg id="heart3" class="heart" viewBox="0 0 24 24"><path d="M12 21s-6.716-4.35-9.243-7.01C-0.548 10.551 2.1 6 6.5 6c2.246 0 3.5 1.5 5.5 3.5C13.5 7.5 14.754 6 17 6c4.4 0 7.048 4.551 3.743 7.99C18.716 16.65 12 21 12 21z" fill="#ff6b6b"/></svg>
+        </div>
+        <div class="text-right">
+          <div class="muted">Streak: <span id="streak">0</span> 🔥</div>
+        </div>
+        <button id="soundToggle" class="btn btn-ghost">🔊 TTS: Вкл</button>
+        <button id="profileBtn" class="btn btn-ghost">Войти</button>
+      </div>
+    </header>
+
+    <!-- Main area -->
+    <main>
+      <!-- Welcome / Home -->
+      <section id="home" class="card p-6 mb-6">
+        <h2 class="text-xl font-bold mb-2">Начни урок — быстро и удобно</h2>
+        <p class="muted mb-4">В MVP: уроки A1→B1, карточки, подсказки по буквам, TTS и локальное/серверное сохранение прогресса.</p>
+        <div class="flex gap-3 flex-wrap">
+          <button id="startBtn" class="btn">Начать урок</button>
+          <button id="lessonsBtn" class="btn btn-ghost">Выбрать урок</button>
+          <button id="syncBtn" class="btn btn-ghost">Синхр. с сервером</button>
+        </div>
+      </section>
+
+      <!-- Lesson screen -->
+      <section id="lessonScreen" class="hidden">
+        <div class="card p-6 mb-4">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <div class="muted">Урок: <span id="lessonTitle">—</span></div>
+              <div class="text-sm muted mt-1">Уровень: <span id="lessonLevel">A1</span></div>
+            </div>
+            <div style="width:240px">
+              <div class="progress-wrap mb-1">
+                <div id="progressBar" class="progress-bar"></div>
+              </div>
+              <div class="text-sm muted text-right" id="progressText">Вопрос 0 из 0</div>
+            </div>
+          </div>
+
+          <div id="card" class="card p-6 shadow-inner">
+            <div class="flex items-center justify-center gap-4 mb-3">
+              <div id="spanishWord" class="text-3xl font-bold">—</div>
+              <button id="speakBtn" class="btn btn-ghost">🔈</button>
+            </div>
+            <div id="pronounce" class="muted text-center mb-3">&nbsp;</div>
+
+            <div id="answers" class="grid grid-cols-2 gap-3"></div>
+
+            <div id="hintArea" class="mt-4 p-3 rounded-lg bg-yellow-50 text-sm muted hidden"></div>
+
+            <div class="flex items-center justify-between mt-5">
+              <div class="muted">Счёт: <span id="score">0</span></div>
+              <div>
+                <button id="skipBtn" class="btn btn-ghost">Пропустить</button>
+                <button id="nextBtn" class="btn" style="display:none">Дальше</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lessons list -->
+        <div id="lessonsList" class="card p-4 hidden mb-4">
+          <h3 class="font-bold mb-3">Выбрать урок</h3>
+          <div id="lessonsButtons" class="grid grid-cols-2 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- End screen -->
+      <section id="endScreen" class="hidden card p-6 text-center">
+        <h2 class="text-2xl font-bold mb-2">Урок завершён 🎉</h2>
+        <p class="muted mb-4">Отлично! Ты прошёл(ла) урок. Продолжай, чтобы сохранить streak.</p>
+        <div class="flex justify-center gap-3">
+          <button id="restartBtn" class="btn">Пройти снова</button>
+          <button id="homeBtn" class="btn btn-ghost">На главную</button>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="mt-6 muted text-center">Aliko — MVP • TTS через Web Speech API • Для сохранения на сервере включи синхронизацию.</footer>
+  </div>
+
+<script>
+// -----------------------------
+// Expanded lessons A1→B1 (примерные наборы)
+// -----------------------------
+const lessons = [
+  { id:'l1', level:'A1', title:'Приветствия', questions:[
+    {q:'Hola', a:'Привет', options:['Пока','Привет','Спасибо','Пожалуйста']},
+    {q:'Adiós', a:'Пока', options:['Пока','Доброе утро','Да','Нет']},
+    {q:'Gracias', a:'Спасибо', options:['Спасибо','Извините','Пожалуйста','Нет']}
+  ]},
+  { id:'l2', level:'A1', title:'Фразы', questions:[
+    {q:'Por favor', a:'Пожалуйста', options:['Пожалуйста','Прости','Пока','Да']},
+    {q:'Sí', a:'Да', options:['Нет','Да','Может','Пожалуйста']},
+    {q:'No', a:'Нет', options:['Да','Пожалуйста','Нет','Извините']}
+  ]},
+  { id:'l3', level:'A1', title:'Числа 1-10', questions:[
+    {q:'Uno', a:'Один', options:['Один','Два','Три','Четыре']},
+    {q:'Dos', a:'Два', options:['Два','Три','Четыре','Пять']},
+    {q:'Tres', a:'Три', options:['Три','Четыре','Пять','Шесть']}
+  ]},
+  { id:'l4', level:'A2', title:'Семья', questions:[
+    {q:'Madre', a:'Мать', options:['Брат','Мать','Отец','Дочь']},
+    {q:'Padre', a:'Отец', options:['Отец','Сестра','Мать','Сын']},
+    {q:'Hermano', a:'Брат', options:['Брат','Тётя','Дед','Внук']}
+  ]},
+  { id:'l5', level:'A2', title:'Еда', questions:[
+    {q:'Pan', a:'Хлеб', options:['Сыр','Хлеб','Вода','Мясо']},
+    {q:'Agua', a:'Вода', options:['Молоко','Сок','Вода','Чай']},
+    {q:'Leche', a:'Молоко', options:['Молоко','Сок','Хлеб','Вино']}
+  ]},
+  { id:'l6', level:'B1', title:'Времена', questions:[
+    {q:'Ayer', a:'Вчера', options:['Сегодня','Завтра','Вчера','Сейчас']},
+    {q:'Ahora', a:'Сейчас', options:['Вчера','Сейчас','Позже','Никогда']},
+    {q:'Mañana', a:'Завтра', options:['Вчера','Потом','Завтра','Скоро']}
+  ]}
+];
+
+// -----------------------------
+// State
+// -----------------------------
+let currentLesson = 0; // индекс lessons
+let currentQuestion = 0;
+let score = 0;
+let soundsOn = true; // TTS + tones
+let lives = 3;
+let streak = 0;
+let usedWrongAttempts = 0;
+let user = null; // if logged in, object {id, name, token}
+
+// local storage keys
+const KEY = 'aliko_state_v2';
+
+function loadState(){ try{ const raw = localStorage.getItem(KEY); if(raw){ const o = JSON.parse(raw); currentLesson=o.currentLesson||0; currentQuestion=o.currentQuestion||0; score=o.score||0; lives=o.lives||3; streak=o.streak||0; } }catch(e){console.warn(e);} }
+function saveState(){ try{ localStorage.setItem(KEY, JSON.stringify({currentLesson,currentQuestion,score,lives,streak})); }catch(e){} }
+
+// -----------------------------
+// DOM bindings
+// -----------------------------
+const startBtn = document.getElementById('startBtn');
+const lessonsBtn = document.getElementById('lessonsBtn');
+const syncBtn = document.getElementById('syncBtn');
+const homeSection = document.getElementById('home');
+const lessonScreen = document.getElementById('lessonScreen');
+const lessonTitleEl = document.getElementById('lessonTitle');
+const lessonLevelEl = document.getElementById('lessonLevel');
+const spanishWord = document.getElementById('spanishWord');
+const pronounce = document.getElementById('pronounce');
+const answersDiv = document.getElementById('answers');
+const progressBar = document.getElementById('progressBar');
+const progressText = document.getElementById('progressText');
+const hintArea = document.getElementById('hintArea');
+const scoreEl = document.getElementById('score');
+const skipBtn = document.getElementById('skipBtn');
+const nextBtn = document.getElementById('nextBtn');
+const mascot = document.getElementById('mascot');
+const soundToggle = document.getElementById('soundToggle');
+const profileBtn = document.getElementById('profileBtn');
+const lessonsList = document.getElementById('lessonsList');
+const lessonsButtons = document.getElementById('lessonsButtons');
+const endScreen = document.getElementById('endScreen');
+const restartBtn = document.getElementById('restartBtn');
+const homeBtn = document.getElementById('homeBtn');
+const speakBtn = document.getElementById('speakBtn');
+const streakEl = document.getElementById('streak');
+const heart2 = document.getElementById('heart2');
+const heart3 = document.getElementById('heart3');
+
+loadState();
+updateUI();
+
+// -----------------------------
+// SpeechSynthesis (TTS)
+// -----------------------------
+function speak(text, lang='es-ES'){ if(!soundsOn) return; if('speechSynthesis' in window){ try{ const u = new SpeechSynthesisUtterance(text); u.lang = lang; u.rate = 0.95; u.pitch = 1; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); }catch(e){console.warn('TTS err',e);} } }
+
+speakBtn.onclick = ()=>{ const lesson = lessons[currentLesson]; const q = lesson.questions[currentQuestion]; if(q) speak(q.q); };
+
+soundToggle.onclick = ()=>{ soundsOn = !soundsOn; soundToggle.textContent = soundsOn ? '🔊 TTS: Вкл' : '🔈 TTS: Выкл'; }
+
+// -----------------------------
+// Audio cues (short tones) via WebAudio
+// -----------------------------
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function ensureAudio(){ if(!audioCtx) audioCtx = new AudioCtx(); }
+function playTone(freq, duration=0.08, type='sine', vol=0.08){ if(!soundsOn) return; try{ ensureAudio(); const o = audioCtx.createOscillator(); const g = audioCtx.createGain(); o.type = type; o.frequency.value = freq; g.gain.value = vol; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + duration); }catch(e){} }
+function playCorrect(){ playTone(880,0.09); setTimeout(()=>playTone(1320,0.06,'sine'),80); }
+function playWrong(){ playTone(220,0.12,'sine'); }
+function playClick(){ playTone(660,0.06,'sine'); }
+
+// -----------------------------
+// UI helpers
+// -----------------------------
+function showHome(){ homeSection.classList.remove('hidden'); lessonScreen.classList.add('hidden'); endScreen.classList.add('hidden'); lessonsList.classList.add('hidden'); }
+function showLessonScreen(){ homeSection.classList.add('hidden'); lessonScreen.classList.remove('hidden'); endScreen.classList.add('hidden'); }
+
+function updateHearts(){ if(lives<=0){ heart2.classList.add('empty'); heart3.classList.add('empty'); } else if(lives===1){ heart2.classList.add('empty'); heart3.classList.add('empty'); } else if(lives===2){ heart2.classList.remove('empty'); heart3.classList.add('empty'); } else { heart2.classList.remove('empty'); heart3.classList.remove('empty'); } }
+function updateUI(){ scoreEl.textContent = score; streakEl.textContent = streak; updateHearts(); }
+
+function renderLessonsList(){ lessonsButtons.innerHTML = ''; lessons.forEach((ls,i)=>{
+  const b = document.createElement('button');
+  b.className = 'answer';
+  b.textContent = `${ls.title} — ${ls.level}`;
+  b.onclick = ()=>{ startLesson(i); }
+  lessonsButtons.appendChild(b);
+}) }
+
+// -----------------------------
+// Start lesson
+// -----------------------------
+function startLesson(idx = currentLesson){ usedWrongAttempts = 0; currentLesson = idx; currentQuestion = 0; score = 0; lives = 3; saveState(); lessonTitleEl.textContent = lessons[currentLesson].title; lessonLevelEl.textContent = lessons[currentLesson].level; showLessonScreen(); renderQuestion(); renderLessonsList(); }
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
+
+function renderQuestion(){
+  const lesson = lessons[currentLesson]; if(!lesson) return; const qs = lesson.questions; if(currentQuestion >= qs.length){ showEnd(); return; }
+  const question = qs[currentQuestion]; spanishWord.textContent = question.q; pronounce.textContent = '';
+  const opts = question.options.slice(); shuffle(opts);
+  answersDiv.innerHTML = '';
+  opts.forEach(opt=>{
+    const btn = document.createElement('button'); btn.className='answer'; btn.textContent=opt; btn.onclick=()=>checkAnswer(btn,opt); answersDiv.appendChild(btn);
+  });
+  progressText.textContent = `Вопрос ${currentQuestion+1} из ${qs.length}`;
+  const pct = Math.round(((currentQuestion)/qs.length)*100);
+  progressBar.style.width = pct + '%';
+  hintArea.classList.add('hidden'); nextBtn.style.display='none'; usedWrongAttempts=0; updateUI();
+}
+
+// revealHint: gradual reveal by letters
+function revealHintFull(correct){
+  // show full translation
+  hintArea.textContent = 'Подсказка (перевод): ' + correct;
+}
+
+function revealHintByLetter(correct){ hintArea.classList.remove('hidden'); hintArea.textContent = 'Подсказка: ' + ''.padEnd(correct.length,'•'); let idx=0; const iv = setInterval(()=>{ idx++; hintArea.textContent = 'Подсказка: ' + correct.slice(0,idx) + '•'.repeat(Math.max(0, correct.length-idx)); if(idx>=correct.length){ clearInterval(iv); } }, 500); }
+
+function checkAnswer(button, answer){ playClick(); const correct = lessons[currentLesson].questions[currentQuestion].a; if(answer === correct){ button.classList.add('correct'); if(soundsOn) playCorrect(); // TTS pronounce
+    speak(correct);
+    // proud face
+    document.getElementById('face-normal').style.opacity = 0; document.getElementById('face-proud').style.opacity = 1;
+    mascot.classList.add('bounce'); setTimeout(()=>{mascot.classList.remove('bounce'); document.getElementById('face-normal').style.opacity = 1; document.getElementById('face-proud').style.opacity = 0;},700);
+    score += 1; streak += 1; saveState(); setTimeout(()=>{ currentQuestion +=1; renderQuestion(); },700);
+  } else {
+    button.classList.add('wrong'); button.disabled = true; if(soundsOn) playWrong(); const card = document.getElementById('card'); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); setTimeout(()=>card.classList.remove('shake'),600);
+    usedWrongAttempts +=1; // show hint progressive
+    if(usedWrongAttempts===1){ hintArea.classList.remove('hidden'); hintArea.textContent = 'Подсказка: перевод начинается так — ' + maskHint(lessons[currentLesson].questions[currentQuestion].a); }
+    else if(usedWrongAttempts===2){ // reveal first letter
+      revealHintByLetter(lessons[currentLesson].questions[currentQuestion].a);
+    } else { // after 3 attempts, lose life and skip
+      lives = Math.max(0, lives-1); if(lives===0){ // reset streak
+        streak = 0;
+        alert('Жизни кончились — streak сброшен. Начни заново урок.');
+        startLesson(currentLesson);
+        return;
+      }
+      nextBtn.style.display='inline-block'; nextBtn.onclick=()=>{ usedWrongAttempts=0; currentQuestion+=1; renderQuestion(); };
+    }
+    updateUI(); saveState();
+  }
+}
+
+function maskHint(text){ const trimmed=text.trim(); if(trimmed.length<=2) return trimmed; const first=trimmed[0]; const rest='*'.repeat(trimmed.length-1); return first+rest; }
+
+function showEnd(){ lessonScreen.classList.add('hidden'); endScreen.classList.remove('hidden'); progressBar.style.width='100%'; saveState(); }
+
+// -----------------------------
+// Quick auth + server sync scaffold (client side)
+// -----------------------------
+async function syncWithServer(){
+  // This is a scaffold: requires backend endpoints /api/login (POST), /api/save (POST), /api/load (GET)
+  if(!user){ alert('Сначала войди (демо): нажми Войти, чтобы сымитировать авторизацию.'); return; }
+  try{
+    const payload = { userId: user.id, state: {currentLesson,currentQuestion,score,lives,streak} };
+    const resp = await fetch('/api/save', { method:'POST', headers:{'Content-Type':'application/json','Authorization': 'Bearer '+user.token}, body: JSON.stringify(payload)});
+    if(resp.ok){ alert('Сохранено на сервере (эмуляция).'); } else { alert('Ошибка синхронизации: '+resp.status); }
+  }catch(e){ alert('Сбой сети: не удалось сохранить.'); }
+}
+
+syncBtn.onclick = ()=>syncWithServer();
+
+profileBtn.onclick = ()=>{
+  // Простая локальная "логин" имитация для демо
+  if(!user){ const name = prompt('Введите имя для демо-аккаунта (например: Ivan)'); if(!name) return; user = { id: 'demo-'+name.toLowerCase(), name, token:'demotoken' }; alert('Вход выполнен как '+name+' (локальный демо)'); profileBtn.textContent = 'Выйти'; } else { user=null; profileBtn.textContent='Войти'; alert('Вы вышли'); } };
+
+// -----------------------------
+// Buttons
+// -----------------------------
+startBtn.onclick = ()=>startLesson(0);
+lessonsBtn.onclick = ()=>{ showLessonScreen(); lessonsList.classList.remove('hidden'); renderLessonsList(); };
+skipBtn.onclick = ()=>{ currentQuestion +=1; renderQuestion(); };
+restartBtn.onclick = ()=>{ startLesson(currentLesson); };
+homeBtn.onclick = ()=>{ showHome(); };
+
+// on load style
+(function(){ document.body.style.opacity=0; setTimeout(()=>document.body.style.transition='opacity .5s',50); setTimeout(()=>document.body.style.opacity=1,80); renderLessonsList(); lessonTitleEl.textContent = lessons[currentLesson].title; lessonLevelEl.textContent = lessons[currentLesson].level; const pct=Math.round((currentQuestion/lessons[currentLesson].questions.length)*100); progressBar.style.width=pct+'%'; updateUI(); })();
+
+// -----------------------------
+// Notes for developer
+// -----------------------------
+// 1) Чтобы хранить прогресс на сервере: реализуй API с 3 маршрутами
+//    POST /api/login  -> возвращает {id,token}
+//    POST /api/save   -> {status}
+//    GET  /api/load   -> возвращает {state}
+//    Пример backend (Node/Express + SQLite) - ниже в инструкциях.
+
+// 2) Добавление уроков: расширяй массив `lessons`.
+// 3) Озвучивание: используем Web Speech API (SpeechSynthesis). Для продакшена можно интегрировать облачные TTS (Google, Azure), тогда заменяем speak() на fetch аудио.
+// 4) Анимированные спрайты: в этом MVP — SVG с сменой выражений и анимированным хвостом. Можно заменить на sprite-sheet PNG/CSS.
+
+</script>
+</body>
+</html>
