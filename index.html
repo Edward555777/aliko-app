@@ -15,6 +15,8 @@
       --muted: #6b6b6b;  /* текст */
       --card: #FFFFFF;   /* карточки */
       --accent: #FFCF00;
+      --game-tile: #fff8e0;
+      --game-tile-active: #fff1b3;
     }
     html,body{height:100%;}
     body{
@@ -44,6 +46,7 @@
     /* Buttons */
     .btn{background:var(--dark);color:var(--card);padding:10px 16px;border-radius:12px;font-weight:600}
     .btn-ghost{background:transparent;border:2px solid rgba(17,17,17,0.06);color:var(--dark)}
+    .btn-yellow{background:linear-gradient(180deg,var(--accent),#FFCF00);color:var(--dark);font-weight:700;border-radius:12px;padding:10px 14px}
 
     /* Answer buttons */
     .answer{background:linear-gradient(180deg,#FFF7D6,#FFF3C0);border-radius:12px;padding:14px 12px;font-weight:600;border:none;cursor:pointer;box-shadow:0 6px 18px rgba(17,17,17,0.06);transition:transform .15s ease,box-shadow .15s}
@@ -63,8 +66,27 @@
     .heart{width:20px;height:20px}
     .heart.empty{opacity:.25}
 
+    /* Game styles */
+    #gameScreen { display:none; margin-top:12px; }
+    .game-board { display:flex; gap:10px; align-items:center; justify-content:center; padding:18px; }
+    .game-tile { width:64px; height:64px; background:var(--game-tile); border-radius:10px; display:flex; align-items:center; justify-content:center; box-shadow: 0 6px 16px rgba(0,0,0,0.06); position:relative; }
+    .game-tile.start { background: #e8f6ff; }
+    .game-tile.finish { background: #eaffef; }
+    .game-tile .flag { font-size:20px; }
+    .game-cat { width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; }
+    .game-info { display:flex; gap:12px; align-items:center; justify-content:center; margin-bottom:10px; }
+    .game-controls { display:flex; gap:10px; justify-content:center; margin-top:8px; }
+    .modal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,0.5); z-index:60; }
+    .modal .modal-card { background:white; padding:18px; border-radius:12px; min-width:280px; max-width:420px; color:var(--dark); }
+    .badge { display:inline-block; padding:6px 8px; border-radius:10px; background:#fff; box-shadow:0 6px 14px rgba(0,0,0,0.06); margin-right:8px; }
+
     /* Responsive */
-    @media (max-width:640px){.mascot{width:96px;height:96px}}
+    @media (max-width:640px){
+      .mascot{width:96px;height:96px}
+      .game-board{gap:6px}
+      .game-tile{width:48px;height:48px}
+      .game-cat{width:36px;height:36px}
+    }
   </style>
 </head>
 <body>
@@ -136,6 +158,7 @@
           <button id="startBtn" class="btn">Начать урок</button>
           <button id="lessonsBtn" class="btn btn-ghost">Выбрать урок</button>
           <button id="syncBtn" class="btn btn-ghost">Синхр. с сервером</button>
+          <button id="gameBtn" class="btn-yellow">🎮 Мини-игра</button>
         </div>
       </section>
 
@@ -183,6 +206,24 @@
         </div>
       </section>
 
+      <!-- Game screen -->
+      <section id="gameScreen" class="card p-6 mb-4">
+        <h3 class="text-xl font-bold mb-3">Мини-игра — Помоги Альико пройти путь</h3>
+        <div class="game-info">
+          <div class="badge">Ходов: <span id="gameStep">0</span>/<span id="gameLength">0</span></div>
+          <div class="badge">Жизни: <span id="gameLives">3</span></div>
+          <div class="badge">Очки: <span id="gameScore">0</span></div>
+        </div>
+        <div id="gameBoardWrap">
+          <div class="game-board" id="gameBoard" aria-hidden="false"></div>
+        </div>
+        <div class="game-controls">
+          <button id="gameStartBtn" class="btn">Начать игру</button>
+          <button id="gameMoveBtn" class="btn btn-ghost">Двигаться ➜</button>
+          <button id="gameQuitBtn" class="btn btn-ghost">Выйти</button>
+        </div>
+      </section>
+
       <!-- End screen -->
       <section id="endScreen" class="hidden card p-6 text-center">
         <h2 class="text-2xl font-bold mb-2">Урок завершён 🎉</h2>
@@ -193,6 +234,28 @@
         </div>
       </section>
 
+      <!-- Game modals -->
+      <div id="gameQuestionModal" class="modal" role="dialog" aria-modal="true">
+        <div class="modal-card">
+          <h4 id="gameQuestionText" style="margin:0 0 8px;font-weight:700;">Вопрос</h4>
+          <div id="gameQuestionOptions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
+          <div style="text-align:right;margin-top:10px;">
+            <button id="gameModalClose" class="btn btn-ghost">Отмена</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="gameEndModal" class="modal" role="dialog" aria-modal="true">
+        <div class="modal-card" id="gameEndCard">
+          <h4 id="gameEndTitle">Поздравляем!</h4>
+          <p id="gameEndText">Альико дошёл до финиша.</p>
+          <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;">
+            <button id="gameAgainBtn" class="btn">Играть снова</button>
+            <button id="gameEndHome" class="btn btn-ghost">На главную</button>
+          </div>
+        </div>
+      </div>
+
     </main>
 
     <footer class="mt-6 muted text-center">Aliko — MVP • TTS через Web Speech API • Для сохранения на сервере включи синхронизацию.</footer>
@@ -200,7 +263,7 @@
 
 <script>
 // -----------------------------
-// Expanded lessons A1→B1 (примерные наборы)
+// Existing lessons (kept as-is)
 // -----------------------------
 const lessons = [
   { id:'l1', level:'A1', title:'Приветствия', questions:[
@@ -236,7 +299,7 @@ const lessons = [
 ];
 
 // -----------------------------
-// State
+// Existing app state (kept)
 // -----------------------------
 let currentLesson = 0; // индекс lessons
 let currentQuestion = 0;
@@ -254,7 +317,7 @@ function loadState(){ try{ const raw = localStorage.getItem(KEY); if(raw){ const
 function saveState(){ try{ localStorage.setItem(KEY, JSON.stringify({currentLesson,currentQuestion,score,lives,streak})); }catch(e){} }
 
 // -----------------------------
-// DOM bindings
+// DOM bindings (existing + new)
 // -----------------------------
 const startBtn = document.getElementById('startBtn');
 const lessonsBtn = document.getElementById('lessonsBtn');
@@ -285,6 +348,27 @@ const streakEl = document.getElementById('streak');
 const heart2 = document.getElementById('heart2');
 const heart3 = document.getElementById('heart3');
 
+// Game elements
+const gameBtn = document.getElementById('gameBtn');
+const gameScreen = document.getElementById('gameScreen');
+const gameBoard = document.getElementById('gameBoard');
+const gameStartBtn = document.getElementById('gameStartBtn');
+const gameMoveBtn = document.getElementById('gameMoveBtn');
+const gameQuitBtn = document.getElementById('gameQuitBtn');
+const gameStepEl = document.getElementById('gameStep');
+const gameLengthEl = document.getElementById('gameLength');
+const gameLivesEl = document.getElementById('gameLives');
+const gameScoreEl = document.getElementById('gameScore');
+const gameQuestionModal = document.getElementById('gameQuestionModal');
+const gameQuestionText = document.getElementById('gameQuestionText');
+const gameQuestionOptions = document.getElementById('gameQuestionOptions');
+const gameModalClose = document.getElementById('gameModalClose');
+const gameEndModal = document.getElementById('gameEndModal');
+const gameEndTitle = document.getElementById('gameEndTitle');
+const gameEndText = document.getElementById('gameEndText');
+const gameAgainBtn = document.getElementById('gameAgainBtn');
+const gameEndHome = document.getElementById('gameEndHome');
+
 loadState();
 updateUI();
 
@@ -311,12 +395,17 @@ function playClick(){ playTone(660,0.06,'sine'); }
 // -----------------------------
 // UI helpers
 // -----------------------------
-function showHome(){ homeSection.classList.remove('hidden'); lessonScreen.classList.add('hidden'); endScreen.classList.add('hidden'); lessonsList.classList.add('hidden'); }
-function showLessonScreen(){ homeSection.classList.add('hidden'); lessonScreen.classList.remove('hidden'); endScreen.classList.add('hidden'); }
+function showHome(){ homeSection.classList.remove('hidden'); lessonScreen.classList.add('hidden'); endScreen.classList.add('hidden'); gameScreen.style.display = 'none'; lessonsList.classList.add('hidden'); }
+function showLessonScreen(){ homeSection.classList.add('hidden'); lessonScreen.classList.remove('hidden'); endScreen.classList.add('hidden'); gameScreen.style.display = 'none'; }
+
+function showGameScreen(){ homeSection.classList.add('hidden'); lessonScreen.classList.add('hidden'); endScreen.classList.add('hidden'); gameScreen.style.display = 'block'; lessonsList.classList.add('hidden'); }
 
 function updateHearts(){ if(lives<=0){ heart2.classList.add('empty'); heart3.classList.add('empty'); } else if(lives===1){ heart2.classList.add('empty'); heart3.classList.add('empty'); } else if(lives===2){ heart2.classList.remove('empty'); heart3.classList.add('empty'); } else { heart2.classList.remove('empty'); heart3.classList.remove('empty'); } }
 function updateUI(){ scoreEl.textContent = score; streakEl.textContent = streak; updateHearts(); }
 
+// -----------------------------
+// Lessons rendering (existing)
+// -----------------------------
 function renderLessonsList(){ lessonsButtons.innerHTML = ''; lessons.forEach((ls,i)=>{
   const b = document.createElement('button');
   b.className = 'answer';
@@ -326,7 +415,7 @@ function renderLessonsList(){ lessonsButtons.innerHTML = ''; lessons.forEach((ls
 }) }
 
 // -----------------------------
-// Start lesson
+// Start lesson (existing)
 // -----------------------------
 function startLesson(idx = currentLesson){ usedWrongAttempts = 0; currentLesson = idx; currentQuestion = 0; score = 0; lives = 3; saveState(); lessonTitleEl.textContent = lessons[currentLesson].title; lessonLevelEl.textContent = lessons[currentLesson].level; showLessonScreen(); renderQuestion(); renderLessonsList(); }
 
@@ -403,7 +492,7 @@ profileBtn.onclick = ()=>{
   if(!user){ const name = prompt('Введите имя для демо-аккаунта (например: Ivan)'); if(!name) return; user = { id: 'demo-'+name.toLowerCase(), name, token:'demotoken' }; alert('Вход выполнен как '+name+' (локальный демо)'); profileBtn.textContent = 'Выйти'; } else { user=null; profileBtn.textContent='Войти'; alert('Вы вышли'); } };
 
 // -----------------------------
-// Buttons
+// Buttons (existing)
 // -----------------------------
 startBtn.onclick = ()=>startLesson(0);
 lessonsBtn.onclick = ()=>{ showLessonScreen(); lessonsList.classList.remove('hidden'); renderLessonsList(); };
@@ -415,17 +504,255 @@ homeBtn.onclick = ()=>{ showHome(); };
 (function(){ document.body.style.opacity=0; setTimeout(()=>document.body.style.transition='opacity .5s',50); setTimeout(()=>document.body.style.opacity=1,80); renderLessonsList(); lessonTitleEl.textContent = lessons[currentLesson].title; lessonLevelEl.textContent = lessons[currentLesson].level; const pct=Math.round((currentQuestion/lessons[currentLesson].questions.length)*100); progressBar.style.width=pct+'%'; updateUI(); })();
 
 // -----------------------------
-// Notes for developer
+// NEW: Mini-game logic (pошаговый квест)
 // -----------------------------
-// 1) Чтобы хранить прогресс на сервере: реализуй API с 3 маршрутами
-//    POST /api/login  -> возвращает {id,token}
-//    POST /api/save   -> {status}
-//    GET  /api/load   -> возвращает {state}
-//    Пример backend (Node/Express + SQLite) - ниже в инструкциях.
+const Game = {
+  length: 7,              // tiles count including start and finish
+  pos: 0,                 // current tile index
+  lives: 3,
+  score: 0,
+  obstacles: [],          // positions which have questions
+  usedQuestionIds: new Set(),
+  inQuestion: false,
+  init() {
+    // Prepare UI
+    this.length = 7; // you can vary by difficulty
+    this.pos = 0;
+    this.lives = Math.max(1, lives); // use player's current lives or at least 1
+    this.score = 0;
+    this.obstacles = [];
+    this.usedQuestionIds = new Set();
+    this.inQuestion = false;
 
-// 2) Добавление уроков: расширяй массив `lessons`.
-// 3) Озвучивание: используем Web Speech API (SpeechSynthesis). Для продакшена можно интегрировать облачные TTS (Google, Azure), тогда заменяем speak() на fetch аудио.
-// 4) Анимированные спрайты: в этом MVP — SVG с сменой выражений и анимированным хвостом. Можно заменить на sprite-sheet PNG/CSS.
+    // generate obstacle positions (avoid start=0 and finish=length-1)
+    const possible = [];
+    for (let i = 1; i < this.length - 1; i++) possible.push(i);
+    shuffle(possible);
+    const obstacleCount = Math.min(4, Math.max(2, Math.floor(this.length/2) - 1));
+    this.obstacles = possible.slice(0, obstacleCount).sort((a,b)=>a-b);
+
+    renderBoard();
+    updateGameUI();
+  },
+  isObstacle(idx) { return this.obstacles.includes(idx); },
+  nextIndex() { return Math.min(this.length - 1, this.pos + 1); },
+  moveTo(idx) {
+    // visual move: remove cat from old tile, add to new
+    const oldTile = document.querySelector(`.game-tile[data-idx="${this.pos}"]`);
+    const newTile = document.querySelector(`.game-tile[data-idx="${idx}"]`);
+    if (!oldTile || !newTile) return;
+    // remove cat from old, create in new
+    const oldCat = oldTile.querySelector('.game-cat');
+    if (oldCat) oldTile.removeChild(oldCat);
+    const cat = createCatSmall();
+    newTile.appendChild(cat);
+    this.pos = idx;
+    updateGameUI();
+  },
+  presentQuestionFor(idx) {
+    // pick a random question from lessons pool not used before
+    const pool = [];
+    lessons.forEach(lesson => lesson.questions.forEach(q => pool.push(q)));
+    // filter out used
+    const available = pool.filter((q,i)=>!this.usedQuestionIds.has(i));
+    // Note: we can't rely on stable ids from original structure, so we'll just random pick and track by string key
+    if (available.length === 0) return null;
+    const q = available[Math.floor(Math.random()*available.length)];
+    // mark used by text key
+    this.usedQuestionIds.add(q.q + '||' + q.a);
+    return q;
+  }
+};
+
+function renderBoard() {
+  gameBoard.innerHTML = '';
+  // create tiles
+  for (let i = 0; i < Game.length; i++) {
+    const tile = document.createElement('div');
+    tile.className = 'game-tile' + (i===0 ? ' start' : '') + (i===Game.length-1 ? ' finish' : '');
+    tile.setAttribute('data-idx', i);
+    // show start/finish icons
+    if (i === 0) tile.innerHTML = '<div style="font-size:12px;color:#444">Start</div>';
+    else if (i === Game.length - 1) tile.innerHTML = '<div class="flag">🏁</div>';
+    // if Game.pos is here, put cat
+    if (i === Game.pos) {
+      const cat = createCatSmall();
+      tile.appendChild(cat);
+    }
+    gameBoard.appendChild(tile);
+  }
+  // set internal text
+  gameStepEl.textContent = Game.pos;
+  gameLengthEl.textContent = Game.length - 1;
+  gameLivesEl.textContent = Game.lives;
+  gameScoreEl.textContent = Game.score;
+}
+
+function createCatSmall() {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'game-cat';
+  // Simple small SVG cat — we reuse a tiny circle + emoji for simplicity
+  wrapper.innerHTML = '<div style="font-size:22px">🐱</div>';
+  return wrapper;
+}
+
+function updateGameUI() {
+  gameStepEl.textContent = Game.pos;
+  gameLengthEl.textContent = Game.length - 1;
+  gameLivesEl.textContent = Game.lives;
+  gameScoreEl.textContent = Game.score;
+}
+
+// show question modal
+function openGameQuestionModal(qObj, onAnswer) {
+  Game.inQuestion = true;
+  gameQuestionText.textContent = (qObj.type === 'sentence') ? qObj.q : `Переведи: ${qObj.q}`;
+  gameQuestionOptions.innerHTML = '';
+  const opts = qObj.options.slice();
+  shuffle(opts);
+  opts.forEach(opt=>{
+    const b = document.createElement('button');
+    b.className = 'btn btn-ghost';
+    b.textContent = opt;
+    b.style.flex = '1';
+    b.onclick = ()=>{
+      // disable further clicks
+      Array.from(gameQuestionOptions.children).forEach(el=>el.disabled=true);
+      onAnswer(opt === qObj.a, opt);
+    };
+    gameQuestionOptions.appendChild(b);
+  });
+  gameQuestionModal.style.display = 'flex';
+}
+
+// close modal
+function closeGameModal() {
+  Game.inQuestion = false;
+  gameQuestionModal.style.display = 'none';
+}
+
+// handle move button click
+gameMoveBtn.onclick = async () => {
+  if (Game.inQuestion) return;
+  const next = Game.nextIndex();
+  if (next === Game.pos) return;
+  // if next is obstacle -> present question, else move directly
+  if (Game.isObstacle(next)) {
+    // get a question
+    const q = Game.presentQuestionFor(next);
+    if (!q) {
+      // fallback: move
+      Game.moveTo(next);
+      return;
+    }
+    openGameQuestionModal(q, (correct, selected) => {
+      closeGameModal();
+      if (correct) {
+        // reward points and move
+        Game.score += 10;
+        // also update global score/streak
+        score += 1;
+        streak += 1;
+        saveState();
+        playCorrect();
+        // animate mascot on top header too
+        mascot.classList.add('bounce');
+        setTimeout(()=>mascot.classList.remove('bounce'),700);
+
+        Game.moveTo(next);
+        // remove this obstacle so not repeated
+        Game.obstacles = Game.obstacles.filter(i=>i!==next);
+        updateGameUI();
+
+        // check if finished
+        if (Game.pos >= Game.length - 1) {
+          setTimeout(()=>gameWin(), 300);
+        }
+      } else {
+        // wrong answer: lose a life
+        Game.lives = Math.max(0, Game.lives - 1);
+        lives = Math.max(0, lives - 1); // sync global
+        streak = 0;
+        playWrong();
+        updateUI();
+        updateGameUI();
+        // if no lives left -> lose
+        if (Game.lives <= 0) {
+          setTimeout(()=>gameLose(), 300);
+        }
+      }
+    });
+  } else {
+    // safe tile - just move
+    Game.moveTo(next);
+    // check finish
+    if (Game.pos >= Game.length - 1) {
+      setTimeout(()=>gameWin(), 300);
+    }
+  }
+};
+
+// start game button
+gameStartBtn.onclick = () => {
+  Game.init();
+  showGameScreen();
+  // show toast hint (optional)
+  setTimeout(()=>{ /* focus */ }, 50);
+};
+
+// quit game
+gameQuitBtn.onclick = ()=>{ showHome(); };
+
+// modal close
+gameModalClose.onclick = ()=>{ closeGameModal(); };
+
+// end modal buttons
+gameAgainBtn.onclick = () => { gameEndModal.style.display = 'none'; Game.init(); };
+gameEndHome.onclick = () => { gameEndModal.style.display = 'none'; showHome(); };
+
+// show win
+function gameWin() {
+  gameEndTitle.textContent = 'Победа! 🎉';
+  gameEndText.textContent = `Альико дошёл до финиша. Очки: ${Game.score}`;
+  // reward global score/xp
+  score += Game.score;
+  saveState();
+  updateUI();
+  gameEndModal.style.display = 'flex';
+}
+
+// show lose
+function gameLose() {
+  gameEndTitle.textContent = 'Упс, игра окончена';
+  gameEndText.textContent = `Альико потерял все жизни. Набрано очков: ${Game.score}`;
+  saveState();
+  updateUI();
+  gameEndModal.style.display = 'flex';
+}
+
+// bind game button to show screen
+gameBtn.onclick = ()=>{ showGameScreen(); Game.init(); };
+
+// Close modal when clicking outside (nice UX)
+gameQuestionModal.addEventListener('click', (e)=>{ if (e.target === gameQuestionModal) closeGameModal(); });
+gameEndModal.addEventListener('click', (e)=>{ if (e.target === gameEndModal) gameEndModal.style.display='none'; });
+
+// Keyboard: M - move, S - start, Q - quit
+document.addEventListener('keydown', (e)=>{
+  if (gameScreen.style.display === 'block') {
+    if (e.key.toLowerCase() === 'm') gameMoveBtn.click();
+    if (e.key.toLowerCase() === 's') gameStartBtn.click();
+    if (e.key.toLowerCase() === 'q') gameQuitBtn.click();
+  }
+});
+
+// -----------------------------
+// Notes
+// - Мини-игра пошаговая: нажимай «Двигаться»; при препятствии — отвечай на вопрос.
+// - Вопросы берутся из массива lessons (рандомно), по одному на препятствие.
+// - При верном ответе — +10 очков, при неверном — теряешь жизнь.
+// - Игру можно расширять: разные типы препятствий, таймер, уровни сложности.
+// -----------------------------
 
 </script>
 </body>
